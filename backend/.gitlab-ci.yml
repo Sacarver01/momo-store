@@ -18,13 +18,28 @@ stages:
 include:
   - template: Security/SAST.gitlab-ci.yml
 
-build:
+nexus-build:
+  stage: build
+  image: golang:1.23-alpine
+  script:
+    - echo "Собираем бэк для Nexus"
+    - apk add --no-cache curl
+    - cd backend
+    - go build -o momo-backend ./cmd/api
+    - tar -czf momo-backend-$VERSION.tar.gz momo-backend
+    - curl -u "$NEXUS_USER:$NEXUS_PASS" --upload-file "momo-backend-$VERSION.tar.gz" "$NEXUS_BACKEND/$VERSION/momo-backend-$VERSION.tar.gz"
+  only:
+    changes:
+      - backend/cmd/*
+      - backend/internal/*
+
+docker-build:
   stage: build
   image:
     name: gcr.io/kaniko-project/executor:v1.9.0-debug
     entrypoint: [""]
   script:
-    - echo "test"
+    - echo "Собираем бэк для Nexus"
     - /kaniko/executor
       --context "${CI_PROJECT_DIR}/backend"
       --dockerfile "${CI_PROJECT_DIR}/backend/Dockerfile"
@@ -44,10 +59,6 @@ release:
     - crane auth login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
   script:
     - crane tag $CI_REGISTRY_IMAGE/momo-backend:$CI_COMMIT_SHA $VERSION
-    - tar -czf momo-backend-$VERSION-linux-amd64.tar.gz -C build myapp
-    - curl -u "$NEXUS_USER:$NEXUS_PASS" \
-      --upload-file momo-backend-$VERSION.tar.gz \
-      $NEXUS_BACKEND/$VERSION/momo-backend-$VERSION.tar.gz
 
 deploy-backend:
   stage: deploy
@@ -74,10 +85,10 @@ deploy-backend:
     - docker pull $CI_REGISTRY_IMAGE/momo-backend:$VERSION
     # ищем активный 
     - |
-      if docker inspect --format '{{.State.Health.Status}}' backend-blue 2>/dev/null | grep -q healthy; then
+      if docker inspect --format '{{.State.Health.Status}}' momo-store-backend-blue-1 2>/dev/null | grep -q healthy; then
         ACTIVE=blue
         INACTIVE=green
-      elif docker inspect --format '{{.State.Health.Status}}' backend-green 2>/dev/null | grep -q healthy; then
+      elif docker inspect --format '{{.State.Health.Status}}' momo-store-backend-green-1 2>/dev/null | grep -q healthy; then
         ACTIVE=green
         INACTIVE=blue
       else
