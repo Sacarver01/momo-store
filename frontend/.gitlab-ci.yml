@@ -10,13 +10,28 @@ stages:
    - release
    - deploy
 
-build:
+nexus-frontend:
+  stage: build
+  image: node:16-alpine
+  script:
+    - echo "Собираем фронт для Nexus"
+    - apk add --no-cache curl
+    - cd frontend
+    - npm ci
+    - npm run build
+    - tar -czf momo-frontend-$VERSION.tar.gz dist
+    - curl -u "$NEXUS_USER:$NEXUS_PASS" --upload-file "momo-frontend-$VERSION.tar.gz" "$NEXUS_FRONTEND/$VERSION/momo-frontend-$VERSION.tar.gz"
+  only:
+    changes:
+      - frontend/src/*
+
+docker-frontend:
   stage: build
   image:
     name: gcr.io/kaniko-project/executor:v1.9.0-debug
     entrypoint: [""]
   script:
-    - echo "test"
+    - echo "Собираем фронт для Docker"
     - /kaniko/executor
       --context "${CI_PROJECT_DIR}/frontend"
       --dockerfile "${CI_PROJECT_DIR}/frontend/Dockerfile"
@@ -36,10 +51,6 @@ release:
     - crane auth login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
   script:
     - crane tag $CI_REGISTRY_IMAGE/momo-frontend:$CI_COMMIT_SHA $VERSION
-    - tar -czf momo-frontend-$VERSION.tar.gz frontend/dist
-    - curl -u "$NEXUS_USER:$NEXUS_PASS" \
-      --upload-file momo-frontend-$VERSION.tar.gz \
-      $NEXUS_FRONTEND/$VERSION/momo-frontend-$VERSION.tar.gz
 
 deploy-frontend:
   stage: deploy
