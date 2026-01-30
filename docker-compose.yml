@@ -1,0 +1,48 @@
+version: "3.8"
+
+services:
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: ${CI_REGISTRY_IMAGE}/momo-frontend:${VERSION}
+    container_name: momo-frontend
+    ports:
+      - "80:80"
+    networks:
+      - momo-network
+  backend-blue:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: ${CI_REGISTRY_IMAGE}/momo-backend:${VERSION}
+    environment:
+      VIRTUAL_HOST: "backend"
+      VIRTUAL_PORT: "8080"
+    networks:
+      - momo-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
+      interval: 20s
+      timeout: 10s
+      start_period: 15s
+      retries: 5
+  backend-green:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: ${CI_REGISTRY_IMAGE}/momo-backend:${VERSION}
+    environment:
+      VIRTUAL_HOST: "backend"
+      VIRTUAL_PORT: "8080"
+    networks:
+      - momo-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
+      interval: 20s
+      timeout: 10s
+      start_period: 15s
+      retries: 5
+networks:
+  momo-network:
+    driver: bridge
