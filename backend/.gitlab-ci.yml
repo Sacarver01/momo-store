@@ -99,6 +99,12 @@ deploy-backend:
         echo "ACTIVE=$ACTIVE, INACTIVE=$INACTIVE"
     # стопаем старый неактивный (если он есть)
     - docker stop momo-store-backend-$INACTIVE-1 || true
+    # удаляем старый активный
+    - |
+      if [ "$ACTIVE" != "none" ]; then
+        docker stop momo-store-backend-$ACTIVE-1 || true
+        docker rm momo-store-backend-$ACTIVE-1 || true
+      fi
     # поднимаем новый и делаем healthcheck
     - docker compose build --build-arg VERSION=$VERSION backend-$INACTIVE
     - docker compose up -d --no-deps --force-recreate backend-$INACTIVE
@@ -109,8 +115,3 @@ deploy-backend:
         if [ "$STATUS" == "healthy" ]; then break; fi
         sleep 3
       done
-    # удаляем старый активный
-    - |
-      if [ "$ACTIVE" != "none" ]; then
-        docker stop momo-store-backend-$ACTIVE-1 || true
-      fi
