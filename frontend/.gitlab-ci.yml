@@ -1,12 +1,13 @@
 cache:
   paths:
-    - frontend/dist/frontend
+    - dist/frontend
 
 variables:
   VERSION: 1.0.${CI_PIPELINE_ID}
 
 stages:
    - build
+   - test
    - release
    - deploy
 
@@ -38,6 +39,15 @@ docker-frontend:
       --destination "${CI_REGISTRY_IMAGE}/momo-frontend:$CI_COMMIT_SHA"
       --build-arg VERSION=$VERSION
       --cache=true
+
+sonarqube-frontend-sast:
+  stage: test
+  image:
+    name: sonarsource/sonar-scanner-cli:latest
+    entrypoint: [""]
+  script: 
+    - cd frontend
+    - sonar-scanner -Dsonar.sources=. -Dsonar.projectKey=${SONARQUBE_KEY} -Dsonar.host.url=${SONARQUBE_URL} -Dsonar.login=${SONARQUBE_LOGIN}
 
 release:
   variables:
