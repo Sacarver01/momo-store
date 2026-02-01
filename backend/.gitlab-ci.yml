@@ -18,7 +18,7 @@ stages:
 include:
   - template: Security/SAST.gitlab-ci.yml
 
-nexus-build:
+nexus-build-backend:
   stage: build
   image: golang:1.23-alpine
   script:
@@ -33,7 +33,7 @@ nexus-build:
       - backend/cmd/*
       - backend/internal/*
 
-docker-build:
+docker-build-backend:
   stage: build
   image:
     name: gcr.io/kaniko-project/executor:v1.9.0-debug
@@ -47,7 +47,7 @@ docker-build:
       --build-arg VERSION=$VERSION
       --cache=true
 
-release:
+release-backend:
   variables:
     GIT_STRATEGY: none
   image:
@@ -62,10 +62,15 @@ release:
 
 deploy-backend:
   stage: deploy
-  image: docker:24.0.5-cli
+  image: python:3.11-alpine
   before_script:
-    - apk update
-    - apk add openssh-client bash
+    # Установка python и community.docker
+    - apk add --no-cache bash openssh-client curl
+    - python3 -m venv ~/ansible-venv          # создаём виртуальное окружение
+    - source ~/ansible-venv/bin/activate
+    - pip install --upgrade pip
+    - pip install ansible "ansible[community.docker]"
+    # Настройка SSH 
     - eval $(ssh-agent -s)
     - echo "$SSH_PRIVATE_KEY" | tr -d '\r' | ssh-add -
     - mkdir -p ~/.ssh
@@ -74,44 +79,9 @@ deploy-backend:
     - chmod 644 ~/.ssh/known_hosts
     - echo "HOST *" > ~/.ssh/config
     - echo "StrictHostKeyChecking no" >> ~/.ssh/config
-  # docker context
-    - docker context create prod --docker "host=ssh://${DEPLOY_USER}@${DEPLOY_HOST}"
-    - docker context use prod
-  # Проверяем все
-    - docker info
+    - chmod -R o-w $CI_PROJECT_DIR/ansible
   script:
-    # Подтягиваем обновлённый образ
-    - docker login $CI_REGISTRY -u $CI_USER -p $CI_PASS
-    - docker pull $CI_REGISTRY_IMAGE/momo-backend:$VERSION
-    # ищем активный 
-    - |
-      if docker inspect --format '{{.State.Health.Status}}' momo-store-backend-blue-1 2>/dev/null | grep -q healthy; then
-        ACTIVE=blue
-        INACTIVE=green
-      elif docker inspect --format '{{.State.Health.Status}}' momo-store-backend-green-1 2>/dev/null | grep -q healthy; then
-        ACTIVE=green
-        INACTIVE=blue
-      else
-        echo "Нет активных контейнеров"
-        ACTIVE=none
-        INACTIVE=blue
-      fi
-        echo "ACTIVE=$ACTIVE, INACTIVE=$INACTIVE"
-    # стопаем старый неактивный (если он есть)
-    - docker stop momo-store-backend-$INACTIVE-1 || true
-    # удаляем старый активный
-    - |
-      if [ "$ACTIVE" != "none" ]; then
-        docker stop momo-store-backend-$ACTIVE-1 || true
-        docker rm momo-store-backend-$ACTIVE-1 || true
-      fi
-    # поднимаем новый и делаем healthcheck
-    - docker compose build --build-arg VERSION=$VERSION backend-$INACTIVE
-    - docker compose up -d --no-deps --force-recreate backend-$INACTIVE
-    - |
-      for i in {1..20}; do
-        STATUS=$(docker inspect --format='{{.State.Health.Status}}' momo-store-backend-$INACTIVE-1)
-        echo "Health: $STATUS"
-        if [ "$STATUS" == "healthy" ]; then break; fi
-        sleep 3
-      done
+    # Запуск setup и deploy playbooks
+    - cd ansible
+    - ansible-playbook -i inventories/inventory.ini playbooks/setup.yml -e "ansible_host=$DEPLOY_HOST ansible_user=$DEPLOY_USER"
+    - ansible-playbook -i inventories/inventory.ini playbooks/deploy-backend.yml -e "ansible_host=$DEPLOY_HOST ansible_user=$DEPLOY_USER docker_user=$CI_USER docker_pass=$CI_PASS docker_registry=$CI_REGISTRY docker_registry_image=$CI_REGISTRY_IMAGE backend_version=$VERSION project_dir=${CI_PROJECT_DIR}"
