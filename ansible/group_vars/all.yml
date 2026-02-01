@@ -1,0 +1,3 @@
+# Connection
+deploy_user: "{{ lookup('ansible.builtin.env','DEPLOY_USER') }}"
+deploy_host: "{{ lookup('ansible.builtin.env','DEPLOY_HOST') }}"

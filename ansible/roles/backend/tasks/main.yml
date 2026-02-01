@@ -1,0 +1,80 @@
+---
+- name: Логин в Docker Registry
+  ansible.builtin.docker_login:
+    registry_url: "{{ docker_registry }}"
+    username: "{{ docker_user }}"
+    password: "{{ docker_pass }}"
+
+- name: Подтянуть свежий образ фронта
+  ansible.builtin.docker_image:
+    name: "{{ docker_registry_image }}/momo-backend"
+    tag: "{{ backend_version }}"
+    source: pull
+
+- name: Копировать docker-compose.yml на сервер
+  ansible.builtin.copy:
+    src: "{{ project_dir }}/docker-compose.yml"
+    dest: /home/student/momo-store/docker-compose.yml
+    mode: '0644'
+    force: yes
+
+- name: Определить состояние blue-контейнера
+  community.docker.docker_container_info:
+    name: "momo-store-backend-blue-1"
+  register: blue_info
+  ignore_errors: yes
+
+- name: Определить состояние green-контейнера
+  community.docker.docker_container_info:
+    name: "momo-store-backend-green-1"
+  register: green_info
+  ignore_errors: yes
+
+- name: Установить активный
+  ansible.builtin.set_fact:
+    active: "{{ 
+      'blue' if (blue_info.container is defined and
+                 blue_info.container.State.Health is defined and
+                 blue_info.container.State.Health.Status == 'healthy') 
+      else 'green' if (green_info.container is defined and
+                        green_info.container.State.Health is defined and
+                        green_info.container.State.Health.Status == 'healthy')
+      else 'none' | trim }}"
+
+
+- name: Установить неактивный
+  ansible.builtin.set_fact:
+    inactive: "{{ 
+      'green' if active == 'blue' 
+      else 'blue' if active == 'green' 
+      else 'blue' | trim }}"
+
+
+- name: Статус Blue-Green
+  ansible.builtin.debug:
+    msg:
+      - "Активный контейнер:           {{ active }}"
+      - "Неактивный контейнер:        {{ inactive }}"
+
+- name: Удалить старый активный
+  community.docker.docker_container:
+    name: "momo-store-backend-{{ active }}-1"
+    state: absent
+  when: active != 'none'
+
+- name: Создать .env
+  ansible.builtin.template:
+    src: env.j2
+    dest: /home/student/momo-store/.env
+    mode: '0600'
+
+- name: Запуск бэкенда через docker compose CLI
+  community.docker.docker_compose_v2:
+    project_src: /home/student/momo-store
+    files:
+      - docker-compose.yml
+    state: present
+    recreate: always
+    build: never
+    services:
+      - backend-{{ inactive }}

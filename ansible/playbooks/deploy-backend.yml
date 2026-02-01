@@ -1,0 +1,6 @@
+---
+- name: Deploy backend service
+  hosts: backend_servers
+  become: true
+  roles:
+    - backend
