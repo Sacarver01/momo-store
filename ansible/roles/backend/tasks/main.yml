@@ -1,0 +1,31 @@
+---
+- name: Логин в Docker Registry
+  ansible.builtin.docker_login:
+    registry_url: "{{ docker_registry }}"
+    username: "{{ docker_user }}"
+    password: "{{ docker_pass }}"
+
+- name: Подтянуть свежий образ фронта
+  ansible.builtin.docker_image:
+    name: "{{ docker_registry_image }}/momo-frontend"
+    tag: "{{ frontend_version }}"
+    source: pull
+
+- name: Копировать docker-compose.yml на сервер
+  ansible.builtin.copy:
+    src: "{{ project_dir }}/docker-compose.yml"
+    dest: /home/student/momo-store/docker-compose.yml
+    mode: '0644'
+    force: yes
+
+- name: Определить состояние blue-контейнера
+  community.docker.docker_container_info:
+    name: "momo-store-backend-blue-1"
+  register: blue_info
+  ignore_errors: yes
+
+- name: Определить состояние green-контейнера
+  community.docker.docker_container_info:
+    name: "momo-store-backend-green-1"
+  register: green_info
+  ignore_errors: yes

@@ -1,0 +1,23 @@
+---
+- name: Проверка наличия Docker
+  ansible.builtin.command: docker --version
+  register: docker_check
+  ignore_errors: yes
+
+- name: Установить Docker, если отсутствует
+  ansible.builtin.package:
+    name: docker
+    state: present
+  when: docker_check.failed
+
+- name: Проверка docker compose CLI
+  ansible.builtin.command: docker compose version
+  register: compose_check
+  ignore_errors: yes
+
+- name: Установить Docker Compose CLI (v2), если отсутствует
+  ansible.builtin.shell: |
+    mkdir -p ~/.docker/cli-plugins
+    curl -SL https://github.com/docker/compose/releases/download/v2.18.1/docker-compose-linux-$(uname -m) -o ~/.docker/cli-plugins/docker-compose
+    chmod +x ~/.docker/cli-plugins/docker-compose
+  when: compose_check.failed

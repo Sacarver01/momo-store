@@ -11,7 +11,7 @@ stages:
    - release
    - deploy
 
-nexus-frontend:
+nexus-build-frontend:
   stage: build
   image: node:16-alpine
   script:
@@ -26,7 +26,7 @@ nexus-frontend:
     changes:
       - frontend/src/*
 
-docker-frontend:
+docker-build-frontend:
   stage: build
   image:
     name: gcr.io/kaniko-project/executor:v1.9.0-debug
@@ -40,7 +40,7 @@ docker-frontend:
       --build-arg VERSION=$VERSION
       --cache=true
 
-sonarqube-frontend-sast:
+sonarqube-sast-frontend:
   stage: test
   image:
     name: sonarsource/sonar-scanner-cli:latest
@@ -48,8 +48,12 @@ sonarqube-frontend-sast:
   script: 
     - cd frontend
     - sonar-scanner -Dsonar.sources=. -Dsonar.projectKey=${SONARQUBE_KEY} -Dsonar.host.url=${SONARQUBE_URL} -Dsonar.login=${SONARQUBE_LOGIN}
+  only:
+    changes:
+      - frontend/src/*
+      - frontend/public/*
 
-release:
+release-frontend:
   variables:
     GIT_STRATEGY: none
   image:
@@ -62,12 +66,43 @@ release:
   script:
     - crane tag $CI_REGISTRY_IMAGE/momo-frontend:$CI_COMMIT_SHA $VERSION
 
+#deploy-frontend:
+#  stage: deploy
+#  image: docker:24.0.5-cli
+#  before_script:
+#    - apk update
+#    - apk add openssh-client bash
+#    - eval $(ssh-agent -s)
+#    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' | ssh-add -
+#    - mkdir -p ~/.ssh
+#    - chmod 700 ~/.ssh
+#    - echo "$SSH_KNOWN_HOSTS" >> ~/.ssh/known_hosts
+#    - chmod 644 ~/.ssh/known_hosts
+#    - echo "HOST *" > ~/.ssh/config
+#    - echo "StrictHostKeyChecking no" >> ~/.ssh/config
+#  # docker context
+#    - docker context create prod --docker "host=ssh://${DEPLOY_USER}@${DEPLOY_HOST}"
+#    - docker context use prod
+  # Проверяем все
+#    - docker info
+#  script:
+#    # Подтягиваем обновлённый образ
+#    - docker login $CI_REGISTRY -u $CI_USER -p $CI_PASS
+#    - docker pull $CI_REGISTRY_IMAGE/momo-frontend:$VERSION
+#    # Запуск сервисов из docker-compose.yml
+#    - docker compose up -d --build --no-deps --force-recreate frontend
+
 deploy-frontend:
   stage: deploy
-  image: docker:24.0.5-cli
+  image: python:3.11-alpine
   before_script:
-    - apk update
-    - apk add openssh-client bash
+    # Установка python и community.docker
+    - apk add --no-cache bash openssh-client curl
+    - python3 -m venv ~/ansible-venv          # создаём виртуальное окружение
+    - source ~/ansible-venv/bin/activate
+    - pip install --upgrade pip
+    - pip install ansible "ansible[community.docker]"
+    # Настройка SSH 
     - eval $(ssh-agent -s)
     - echo "$SSH_PRIVATE_KEY" | tr -d '\r' | ssh-add -
     - mkdir -p ~/.ssh
@@ -76,14 +111,9 @@ deploy-frontend:
     - chmod 644 ~/.ssh/known_hosts
     - echo "HOST *" > ~/.ssh/config
     - echo "StrictHostKeyChecking no" >> ~/.ssh/config
-  # docker context
-    - docker context create prod --docker "host=ssh://${DEPLOY_USER}@${DEPLOY_HOST}"
-    - docker context use prod
-  # Проверяем все
-    - docker info
+    - chmod -R o-w $CI_PROJECT_DIR/ansible
   script:
-    # Подтягиваем обновлённый образ
-    - docker login $CI_REGISTRY -u $CI_USER -p $CI_PASS
-    - docker pull $CI_REGISTRY_IMAGE/momo-frontend:$VERSION
-    # Запуск сервисов из docker-compose.yml
-    - docker compose up -d --build --no-deps --force-recreate frontend
+    # Запуск setup и deploy playbooks
+    - cd ansible
+    - ansible-playbook -i inventories/inventory.ini playbooks/setup.yml -e "ansible_host=$DEPLOY_HOST ansible_user=$DEPLOY_USER"
+    - ansible-playbook -i inventories/inventory.ini playbooks/deploy-frontend.yml -e "ansible_host=$DEPLOY_HOST ansible_user=$DEPLOY_USER docker_user=$CI_USER docker_pass=$CI_PASS docker_registry=$CI_REGISTRY docker_registry_image=$CI_REGISTRY_IMAGE frontend_version=$VERSION project_dir=${CI_PROJECT_DIR}"

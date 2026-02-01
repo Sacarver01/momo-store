@@ -1,0 +1,6 @@
+---
+- name: Setup (Docker + Compose)
+  hosts: frontend_servers 
+  become: true
+  roles:
+    - common

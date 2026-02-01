@@ -6,6 +6,8 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
     image: ${CI_REGISTRY_IMAGE}/momo-frontend:${VERSION}
+    env_file:
+      - .env
     restart: unless-stopped
     container_name: momo-frontend
     ports:
@@ -17,6 +19,8 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     image: ${CI_REGISTRY_IMAGE}/momo-backend:${VERSION}
+    env_file:
+      - .env
     restart: unless-stopped
     ports: 
       - "8081:8081"
@@ -35,6 +39,8 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     image: ${CI_REGISTRY_IMAGE}/momo-backend:${VERSION}
+    env_file:
+      - .env
     restart: unless-stopped
     ports: 
       - "8081:8081"
