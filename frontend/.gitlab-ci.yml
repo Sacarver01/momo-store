@@ -66,32 +66,6 @@ release-frontend:
   script:
     - crane tag $CI_REGISTRY_IMAGE/momo-frontend:$CI_COMMIT_SHA $VERSION
 
-#deploy-frontend:
-#  stage: deploy
-#  image: docker:24.0.5-cli
-#  before_script:
-#    - apk update
-#    - apk add openssh-client bash
-#    - eval $(ssh-agent -s)
-#    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' | ssh-add -
-#    - mkdir -p ~/.ssh
-#    - chmod 700 ~/.ssh
-#    - echo "$SSH_KNOWN_HOSTS" >> ~/.ssh/known_hosts
-#    - chmod 644 ~/.ssh/known_hosts
-#    - echo "HOST *" > ~/.ssh/config
-#    - echo "StrictHostKeyChecking no" >> ~/.ssh/config
-#  # docker context
-#    - docker context create prod --docker "host=ssh://${DEPLOY_USER}@${DEPLOY_HOST}"
-#    - docker context use prod
-  # Проверяем все
-#    - docker info
-#  script:
-#    # Подтягиваем обновлённый образ
-#    - docker login $CI_REGISTRY -u $CI_USER -p $CI_PASS
-#    - docker pull $CI_REGISTRY_IMAGE/momo-frontend:$VERSION
-#    # Запуск сервисов из docker-compose.yml
-#    - docker compose up -d --build --no-deps --force-recreate frontend
-
 deploy-frontend:
   stage: deploy
   image: python:3.11-alpine
