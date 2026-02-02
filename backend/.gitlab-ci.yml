@@ -83,5 +83,5 @@ deploy-backend:
   script:
     # Запуск setup и deploy playbooks
     - cd ansible
-    - ansible-playbook -i inventories/inventory.ini playbooks/setup.yml -e "ansible_host=$DEPLOY_HOST ansible_user=$DEPLOY_USER"
-    - ansible-playbook -i inventories/inventory.ini playbooks/deploy-backend.yml -e "ansible_host=$DEPLOY_HOST ansible_user=$DEPLOY_USER docker_user=$CI_USER docker_pass=$CI_PASS docker_registry=$CI_REGISTRY docker_registry_image=$CI_REGISTRY_IMAGE backend_version=$VERSION project_dir=${CI_PROJECT_DIR}"
+    - ansible-playbook -i inventories/inventory.ini playbooks/setup.yml -e "ansible_host=$DEPLOY_HOST ansible_user=$DEPLOY_USER ansible_port=$SSH_PORT"
+    - ansible-playbook -i inventories/inventory.ini playbooks/deploy-backend.yml -e "ansible_host=$DEPLOY_HOST ansible_user=$DEPLOY_USER ansible_port=$SSH_PORT docker_user=$CI_USER docker_pass=$CI_PASS docker_registry=$CI_REGISTRY docker_registry_image=$CI_REGISTRY_IMAGE backend_version=$VERSION project_dir=${CI_PROJECT_DIR}"

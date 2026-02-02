@@ -7,9 +7,9 @@ backend:
     include:
       - 'backend/.gitlab-ci.yml'
     strategy: depend
-  only:
-    changes:
-      - backend/**/*
+#  only:
+#    changes:
+#      - backend/**/*
 
 frontend:
   stage: module-pipelines
