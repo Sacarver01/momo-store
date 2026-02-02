@@ -250,11 +250,13 @@ flowchart TD
    git clone <repo_url>
    cd momo-store/terraform
 
-2. Передать в окружение терминала необходимые переменные:
+2. Передать в окружение терминала необходимые переменные, добавить в state ресурс:
    ```bash
    export YC_TOKEN=$(yc iam create-token --impersonate-service-account-id <идентификатор_сервисного_аккаунта>)
    export AWS_ACCESS_KEY_ID=<идентификатор_доступа_к_хранилищу>
    export AWS_SECRET_ACCESS_KEY=<ключ_доступа_к_хранилищу>
+
+   terraform import yandex_compute_instance.existing <идентификатор_ВМ>
 
 3. Выполнить инициализацию:
    ```bash
