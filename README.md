@@ -244,6 +244,31 @@ flowchart TD
 
 ## Быстрый старт
 
+### Инфраструктура
+1. Клонировать репозиторий:
+   ```bash
+   git clone <repo_url>
+   cd momo-store/terraform
+
+2. Передать в окружение терминала необходимые переменные:
+   ```bash
+   export YC_TOKEN=$(yc iam create-token --impersonate-service-account-id <идентификатор_сервисного_аккаунта>)
+   export AWS_ACCESS_KEY_ID=<идентификатор_доступа_к_хранилищу>
+   export AWS_SECRET_ACCESS_KEY=<ключ_доступа_к_хранилищу>
+
+3. Выполнить инициализацию:
+   ```bash
+   terraform init
+
+4. Проверить список изменений:
+   ```bash
+   terraform plan
+
+5. После исправление запустить:
+   ```bash
+   teraform apply
+
+### Проект
 1. Клонировать репозиторий:
    ```bash
    git clone <repo_url>
