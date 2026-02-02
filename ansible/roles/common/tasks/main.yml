@@ -22,7 +22,7 @@
 
 - name: Добавить GPG ключи
   ansible.builtin.shell: |
-    curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /usr/share/keyrings/docker-archive-keyring.gpg
+    curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /usr/share/keyrings/docker-archive-keyring.gpg --y
   args:
     executable: /bin/bash
 
@@ -33,7 +33,7 @@
 
 - name: Установить Docker, если отсутствует
   ansible.builtin.package:
-    name: docker
+    name: docker.io
     state: present
   when: docker_check.failed
 
@@ -54,10 +54,6 @@
     name: student 
     groups: docker
     append: yes
-
-- name: Обновить политики
-  ansible.builtin.shell: newgrp docker
-  args:
-    executable: /bin/bash  
+  
 
 
