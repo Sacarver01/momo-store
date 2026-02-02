@@ -1,4 +1,31 @@
 ---
+- name: Проверка наличия Python 3 
+  apt:
+    name: python3
+    state: present
+    update_cache: yes
+
+- name: Проверка наличия pip3
+  apt:
+    name: python3-pip
+    state: present
+
+- name: Установить зависимости для Docker
+  apt:
+    name:
+      - apt-transport-https
+      - ca-certificates
+      - curl
+      - gnupg
+      - lsb-release
+    state: present
+
+- name: Добавить GPG ключи
+  ansible.builtin.shell: |
+    curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /usr/share/keyrings/docker-archive-keyring.gpg --y
+  args:
+    executable: /bin/bash
+
 - name: Проверка наличия Docker
   ansible.builtin.command: docker --version
   register: docker_check
@@ -6,7 +33,7 @@
 
 - name: Установить Docker, если отсутствует
   ansible.builtin.package:
-    name: docker
+    name: docker.io
     state: present
   when: docker_check.failed
 
@@ -21,3 +48,12 @@
     curl -SL https://github.com/docker/compose/releases/download/v2.18.1/docker-compose-linux-$(uname -m) -o ~/.docker/cli-plugins/docker-compose
     chmod +x ~/.docker/cli-plugins/docker-compose
   when: compose_check.failed
+
+- name: Добавить пользователя в группу docker
+  user:
+    name: student 
+    groups: docker
+    append: yes
+  
+
+

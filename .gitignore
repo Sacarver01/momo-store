@@ -16,3 +16,15 @@ vendor/
 .idea/
 .vscode/
 .DS_Store
+
+# Terraform
+env.sh
+id_rsa.*
+user-data.yaml
+*.tfstate
+*.tfstate.*
+.terraform/
+*.tfplan
+terraform.tfvars
+*.tfvars
+.terraform.lock.hcl

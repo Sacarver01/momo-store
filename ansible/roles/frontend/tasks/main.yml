@@ -5,7 +5,7 @@
     username: "{{ docker_user }}"
     password: "{{ docker_pass }}"
 
-- name: Подтянуть свежий образ фронта
+- name: Подтянуть свежий образ фронтенда
   ansible.builtin.docker_image:
     name: "{{ docker_registry_image }}/momo-frontend"
     tag: "{{ frontend_version }}"
