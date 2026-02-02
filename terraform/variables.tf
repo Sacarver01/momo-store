@@ -5,13 +5,6 @@ variable "ssh_keys" {
   sensitive   = true
 }
 
-variable "user_data" {
-  description = "Cloud-init user-data"
-  type        = string
-  default     = "~/yandex/git/momo-store/terraform/user-data.yaml"
-  sensitive   = true
-}
-
 # Сетевой интерфейс
 variable "network_interface" {
   description = "Network interface on VM"
